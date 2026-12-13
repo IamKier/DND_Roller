@@ -192,9 +192,6 @@ button:focus-visible, input:focus-visible { outline-color: #7bc9a6; }
 .viewport-label { position: absolute; z-index: 1; left: 10px; top: 9px; color: #9c917d; font-family: 'DM Mono', monospace; font-size: 8px; letter-spacing: .12em; pointer-events: none; }
 .dice-viewport.rolling { border-color: #d39b55; box-shadow: inset 0 0 24px rgba(211, 155, 85, .16); }
 @media (max-width: 560px) { .dice-viewport { height: 120px; margin: 11px -2px 0; }.viewport-label { font-size: 7px; } }
-.die-thumbnail { display: block; width: 72px; height: 60px; flex: 0 0 72px; margin: -4px 0 0 auto; pointer-events: none; }
-.die-thumbnail canvas { display: block; width: 100%; height: 100%; }
-@media (max-width: 560px) { .die-thumbnail { width: 62px; height: 52px; flex-basis: 62px; } }
 
 /* Mobile-first roller flow */
 @media (max-width: 700px) {
@@ -212,7 +209,6 @@ button:focus-visible, input:focus-visible { outline-color: #7bc9a6; }
 	.die-card-top { height: 48px; }
 	.die-label { font-size: 16px; }
 	.die-note { display: none; }
-	.die-thumbnail { width: 56px; height: 46px; flex-basis: 56px; margin-top: -3px; }
 	.die-remove { right: 7px; bottom: 7px; width: 27px; height: 27px; border-radius: 7px; }
 	.split-panels { grid-template-columns: 1fr 1fr; gap: 8px; }
 	.quantity-panel, .modifier-panel { padding: 14px; }
@@ -280,3 +276,5 @@ body, .app-shell { background: #f2f2f7; }
 .roll-button { background: #c65a00; color: #fff; box-shadow: 0 5px 12px rgba(198, 90, 0, .24); }.roll-button:hover { background: #a64b00; }.roll-button.is-rolling { background: #8f4300; }.roll-key { color: #fff; border-color: rgba(255, 255, 255, .58); }
 .dice-viewport { border-color: #c7c7cc; background: #e5e5ea; }.viewport-label { color: #6e6e73; }.dice-viewport.rolling { border-color: #c65a00; box-shadow: inset 0 0 24px rgba(198, 90, 0, .15); }.history-item { border-color: #c7c7cc; }.history-item-top strong { color: #1d1d1f; }.history-time, .history-item p, .history-empty, .footer { color: #6e6e73; }.clear-button { color: #c9342e; }.clear-button:hover:not(:disabled) { color: #a51d18; }
 button:focus-visible, input:focus-visible { outline-color: #007aff; outline-width: 3px; }
+
+.roll-chip.kept-die { outline: 2px solid #c65a00; outline-offset: 1px; }
