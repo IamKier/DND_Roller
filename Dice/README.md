@@ -1,6 +1,6 @@
-# Wizard Clank | Daggerheart Dice Desk
+# Dice Roller
 
-A responsive Daggerheart dice roller built with React, Vite, Tailwind CSS, and lucide-react.
+A responsive tabletop dice roller built with React, Vite, Tailwind CSS, and lucide-react.
 
 ## Run locally
 
@@ -11,4 +11,4 @@ npm install
 npm run dev
 ```
 
-The roller supports all seven standard dice, quantity controls, flat modifiers, d20 advantage/disadvantage for every d20 in the pool, animated results, natural 1/20 highlighting, and a ten-roll history.
+The roller supports all seven standard dice, quantity controls, flat modifiers, d20 advantage/disadvantage for every d20 in the pool, animated results, natural 1/20 highlighting, and a ten-roll history for any class or campaign.

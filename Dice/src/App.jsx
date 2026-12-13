@@ -37,12 +37,11 @@ function DiceIcon({ shape, sides }) {
 function Header() {
   return (
     <header className="topbar">
-      <a className="brand" href="#top" aria-label="Wizard Clank home">
+      <a className="brand" href="#top" aria-label="Dice Roller home">
         <span className="brand-mark"><Dices size={20} strokeWidth={2.2} /></span>
-        <span><strong>WIZARD</strong><em>CLANK</em></span>
+        <span><strong>DICE</strong><em>ROLLER</em></span>
       </a>
       <div className="header-actions">
-        <span className="setting-badge"><span>DAGGERHEART</span><i>×</i><span>AGE OF UMBRA</span></span>
         <span className="status"><span className="status-dot" /> Ready for a roll</span>
         <button className="icon-button" type="button" title="Help" aria-label="Help"><CircleHelp size={18} /></button>
       </div>
@@ -50,7 +49,8 @@ function Header() {
   )
 }
 
-function DiceSelector({ selectedDie, quantities, onSelect, onRemove, rolling }) {
+function DiceSelector({ selectedDie, quantities, onSelect, onAdjust, rolling }) {
+  const totalDice = Object.values(quantities).reduce((sum, quantity) => sum + quantity, 0)
   return (
     <section className="panel dice-panel" aria-labelledby="dice-title">
       <div className="section-heading">
@@ -58,7 +58,7 @@ function DiceSelector({ selectedDie, quantities, onSelect, onRemove, rolling }) 
           <span className="eyebrow">Choose dice</span>
           <h2 id="dice-title">Pick a die</h2>
         </div>
-        <span className="pool-summary">{Object.values(quantities).reduce((sum, quantity) => sum + quantity, 0)} die{Object.values(quantities).reduce((sum, quantity) => sum + quantity, 0) === 1 ? '' : 's'} ready</span>
+        <span className="pool-summary" aria-live="polite">{totalDice} {totalDice === 1 ? 'die' : 'dice'} in pool</span>
       </div>
       <div className="dice-grid">
         {dice.map((die) => {
@@ -70,34 +70,21 @@ function DiceSelector({ selectedDie, quantities, onSelect, onRemove, rolling }) 
                 type="button"
                 onClick={() => onSelect(die.sides)}
                 aria-pressed={isSelected}
-                aria-label={`Add one ${die.label} to the roll pool`}
+                aria-label={`Preview ${die.label}, ${quantities[die.sides]} in pool`}
               >
-                <span className="die-card-top"><span className="die-count">{quantities[die.sides] || 0} in pool</span><DiceIcon shape={die.shape} sides={die.sides} /></span>
+                <span className="die-card-top"><DiceIcon shape={die.shape} sides={die.sides} /></span>
                 <span className="die-label">{die.label}</span>
                 <span className="die-note">{die.note}</span>
               </button>
-              <button className="die-remove" type="button" onClick={() => onRemove(die.sides)} disabled={!quantities[die.sides]} aria-label={`Remove one ${die.label} from the roll pool`} title={`Remove one ${die.label}`}><Minus size={14} /></button>
+              <div className="die-counter" aria-label={`${die.label} quantity`}>
+                <button className="die-counter-button" type="button" onClick={() => onAdjust(die.sides, -1)} disabled={rolling || !quantities[die.sides]} aria-label={`Remove one ${die.label}`}><Minus size={16} /></button>
+                <output className="die-count-value" aria-live="polite">{quantities[die.sides]}</output>
+                <button className="die-counter-button add" type="button" onClick={() => onAdjust(die.sides, 1)} disabled={rolling || quantities[die.sides] >= 99} aria-label={`Add one ${die.label}`}><Plus size={16} /></button>
+              </div>
             </div>
           )
         })}
       </div>
-    </section>
-  )
-}
-
-function QuantityControl({ selectedDie, quantity, onChange }) {
-  return (
-    <section className="panel quantity-panel" aria-labelledby="quantity-title">
-      <div className="section-heading compact-heading">
-        <div><span className="eyebrow">Build your pool</span><h2 id="quantity-title">Quantity</h2></div>
-        <span className="selected-die">D{selectedDie}</span>
-      </div>
-      <div className="quantity-control">
-        <button type="button" className="round-control" onClick={() => onChange(Math.max(0, quantity - 1))} aria-label="Decrease quantity"><Minus size={19} /></button>
-        <input aria-label={`Quantity of d${selectedDie}`} type="number" min="0" max="99" value={quantity} onChange={(event) => onChange(Math.min(99, Math.max(0, Number(event.target.value) || 0)))} />
-        <button type="button" className="round-control plus" onClick={() => onChange(Math.min(99, quantity + 1))} aria-label="Increase quantity"><Plus size={19} /></button>
-      </div>
-      <p className="helper-text">Tap a die to switch selection.</p>
     </section>
   )
 }
@@ -118,14 +105,14 @@ function ModifierControl({ modifier, onChange }) {
   )
 }
 
-function AdvantageToggle({ selectedDie, mode, onChange }) {
-  const disabled = selectedDie !== 20
+function AdvantageToggle({ hasD20, mode, onChange }) {
+  const disabled = !hasD20
   return (
     <section className={`panel advantage-panel ${disabled ? 'is-disabled' : ''}`} aria-labelledby="advantage-title">
       <div className="advantage-copy">
         <span className="eyebrow">D20 only</span>
         <h2 id="advantage-title">Roll style</h2>
-        <p>{disabled ? 'Select d20 for advantage.' : 'Roll twice, keep one.'}</p>
+        <p>{disabled ? 'Add a d20 to use advantage.' : 'Roll each d20 twice, keep one.'}</p>
       </div>
       <div className="mode-toggle" role="group" aria-label="D20 roll mode">
         {['normal', 'advantage', 'disadvantage'].map((option) => (
@@ -138,14 +125,14 @@ function AdvantageToggle({ selectedDie, mode, onChange }) {
   )
 }
 
-function RollResult({ result, rolling, rollSeconds, selectedDie, canRoll, onRoll }) {
-  const viewportLabel = `WIZARD CLANK / TOP FACE = RESULT / D${selectedDie}`
+function RollResult({ result, rolling, rollSeconds, selectedDie, quantities, canRoll, onRoll }) {
+  const poolLabel = Object.entries(quantities).filter(([, quantity]) => quantity > 0).map(([sides, quantity]) => `${quantity}×D${sides}`).join(' · ') || `D${selectedDie}`
   return (
     <section className={`result-panel ${rolling ? 'rolling' : ''}`} aria-live="polite" aria-busy={rolling}>
       <div className="result-topline"><span className="eyebrow">Current result</span><span className="result-badge"><Sparkles size={13} /> {rolling ? `Settling ${rollSeconds}s` : result ? 'Rolled' : 'Ready to roll'}</span></div>
       {result || rolling
-        ? <Suspense fallback={<div className={`dice-viewport ${rolling ? 'rolling' : ''}`}><span className="viewport-label">{viewportLabel}</span><div className="dice-canvas" /></div>}><DiceViewport rolling={rolling} selectedDie={selectedDie} /></Suspense>
-        : <div className="dice-viewport"><span className="viewport-label">{viewportLabel}</span><div className="dice-canvas" /> </div>}
+        ? <Suspense fallback={<div className={`dice-viewport ${rolling ? 'rolling' : ''}`}><span className="viewport-label">DICE ROLLER / {poolLabel}</span><div className="dice-canvas" /></div>}><DiceViewport rolling={rolling} quantities={quantities} poolLabel={poolLabel} /></Suspense>
+        : <div className="dice-viewport"><span className="viewport-label">DICE ROLLER / {poolLabel}</span><div className="dice-canvas" /></div>}
       <div className="result-number">{result ? result.total : '—'}</div>
       <div className="result-label">TOTAL RESULT</div>
       <div className="result-rule" />
@@ -175,15 +162,12 @@ function App() {
   const [rolling, setRolling] = useState(false)
   const [rollSeconds, setRollSeconds] = useState(0)
 
-  const selectDie = useCallback((sides) => {
-    setSelectedDie(sides)
-    setQuantities((current) => ({ ...current, [sides]: Math.min(99, selectedDie === sides ? current[sides] + 1 : Math.max(1, current[sides])) }))
-    if (sides !== 20) setMode('normal')
-  }, [selectedDie])
+  const selectDie = useCallback((sides) => setSelectedDie(sides), [])
 
-  const updateQuantity = useCallback((quantity) => setQuantities((current) => ({ ...current, [selectedDie]: quantity })), [selectedDie])
-
-  const removeDie = useCallback((sides) => setQuantities((current) => ({ ...current, [sides]: Math.max(0, current[sides] - 1) })), [])
+  const adjustQuantity = useCallback((sides, amount) => setQuantities((current) => ({
+    ...current,
+    [sides]: Math.max(0, Math.min(99, current[sides] + amount)),
+  })), [])
 
   const rollDice = useCallback(() => {
     const activeDice = dice.filter((die) => quantities[die.sides] > 0)
@@ -247,11 +231,11 @@ function App() {
       <Header />
       <main className="main-content">
         <div className="workspace">
-          <div className="control-column"><DiceSelector selectedDie={selectedDie} quantities={quantities} onSelect={selectDie} onRemove={removeDie} rolling={rolling} /><div className="split-panels"><QuantityControl selectedDie={selectedDie} quantity={quantities[selectedDie]} onChange={updateQuantity} /><ModifierControl modifier={modifier} onChange={setModifier} /></div><AdvantageToggle selectedDie={selectedDie} mode={mode} onChange={setMode} /></div>
-          <div className="result-column"><RollResult result={result} rolling={rolling} rollSeconds={rollSeconds} selectedDie={selectedDie} canRoll={totalDice > 0} onRoll={rollDice} /><HistoryPanel history={history} onClear={() => setHistory([])} /></div>
+          <div className="control-column"><DiceSelector selectedDie={selectedDie} quantities={quantities} onSelect={selectDie} onAdjust={adjustQuantity} rolling={rolling} /><div className="split-panels single-control"><ModifierControl modifier={modifier} onChange={setModifier} /></div><AdvantageToggle hasD20={quantities[20] > 0} mode={mode} onChange={setMode} /></div>
+          <div className="result-column"><RollResult result={result} rolling={rolling} rollSeconds={rollSeconds} selectedDie={selectedDie} quantities={quantities} canRoll={totalDice > 0} onRoll={rollDice} /><HistoryPanel history={history} onClear={() => setHistory([])} /></div>
         </div>
       </main>
-      <footer className="footer"><span>Forged for Daggerheart × Age of Umbra.</span><span>© Wizard Clank <RotateCcw size={12} /> v1.0</span></footer>
+      <footer className="footer"><span>Built for every character, campaign, and tabletop.</span><span>Dice Roller <RotateCcw size={12} /> v1.0</span></footer>
     </div>
   )
 }

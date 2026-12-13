@@ -118,7 +118,7 @@ button:focus-visible, input:focus-visible { outline-color: #8bd9c5; }
 .die-percent { border-style: solid; border-radius: 5px; }
 @media (max-width: 560px) { .die-card-main { min-height: 116px; padding: 13px; }.die-remove { right: 8px; bottom: 8px; width: 30px; height: 30px; } }
 
-/* Wizard Clank workshop theme */
+/* App theme overrides */
 :root { color: #eee8d8; background: #141313; }
 body { background: #141313; }
 .app-shell { background: radial-gradient(circle at 84% 7%, rgba(211, 155, 85, .14), transparent 25rem), radial-gradient(circle at 4% 72%, rgba(85, 180, 171, .12), transparent 31rem), repeating-linear-gradient(0deg, rgba(255,255,255,.012) 0, rgba(255,255,255,.012) 1px, transparent 1px, transparent 4px), #141313; }
@@ -278,3 +278,25 @@ body, .app-shell { background: #f2f2f7; }
 button:focus-visible, input:focus-visible { outline-color: #007aff; outline-width: 3px; }
 
 .roll-chip.kept-die { outline: 2px solid #c65a00; outline-offset: 1px; }
+
+/* Die picking and pool controls */
+.die-card { display: flex; flex-direction: column; min-height: 170px; }
+.die-card-main { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; min-height: 0; padding: 10px 12px 5px; text-align: center; }
+.die-card-top { width: 100%; height: auto; justify-content: center; margin-bottom: 7px; }
+.die-card-top .die-glyph { margin: 0; }
+.die-label { line-height: 1.2; }
+.die-counter { display: grid; grid-template-columns: 38px 1fr 38px; align-items: center; height: 46px; padding: 0 8px; border-top: 1px solid rgba(0, 0, 0, .08); }
+.die-counter-button { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid #c7c7cc; border-radius: 10px; background: #fff; color: #424245; }
+.die-counter-button:hover:not(:disabled) { border-color: #c65a00; color: #a64b00; background: #fff1e6; }
+.die-counter-button.add { justify-self: end; background: #c65a00; border-color: #c65a00; color: #fff; }
+.die-counter-button.add:hover:not(:disabled) { background: #a64b00; color: #fff; }
+.die-counter-button:disabled { opacity: .35; }
+.die-count-value { color: #1d1d1f; font-family: 'DM Mono', monospace; font-size: 15px; font-weight: 600; text-align: center; }
+.split-panels.single-control { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 700px) {
+  .die-card { min-height: 146px; }
+  .die-card-main { min-height: 98px; padding: 9px 8px 4px; }
+  .die-card-top { margin-bottom: 4px; }
+  .die-counter { grid-template-columns: 38px 1fr 38px; height: 42px; padding: 0 6px; }
+  .die-counter-button { width: 32px; height: 32px; }
+}

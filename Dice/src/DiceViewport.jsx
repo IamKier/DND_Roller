@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react'
-import * as CANNON from 'cannon-es'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
@@ -9,22 +8,22 @@ function frameDieModel(model, sides, targetSize) {
   model.scale.setScalar(1)
   model.position.set(0, 0, 0)
   model.traverse((node) => {
-    if (node.isMesh) {
-      node.visible = node.name === `D${sides}__0` || node.name === `D${sides}`
-      node.castShadow = false
-      node.receiveShadow = false
-      const materials = (Array.isArray(node.material) ? node.material : [node.material]).map((material) => material.clone())
-      node.material = Array.isArray(node.material) ? materials : materials[0]
-      materials.forEach((material) => {
-        material.color.set('#79b9d8')
-        material.metalness = 0.16
-        material.roughness = 0.34
-        if (material.emissive) {
-          material.emissive.set('#2f7898')
-          material.emissiveIntensity = 0.3
-        }
-      })
-    }
+    if (!node.isMesh) return
+    node.visible = node.name === `D${sides}__0` || node.name === `D${sides}`
+    node.castShadow = false
+    node.receiveShadow = false
+    if (!node.visible) return
+    const materials = (Array.isArray(node.material) ? node.material : [node.material]).map((material) => material.clone())
+    node.material = Array.isArray(node.material) ? materials : materials[0]
+    materials.forEach((material) => {
+      material.color.set('#79b9d8')
+      material.metalness = 0.16
+      material.roughness = 0.34
+      if (material.emissive) {
+        material.emissive.set('#2f7898')
+        material.emissiveIntensity = 0.3
+      }
+    })
   })
   model.updateMatrixWorld(true)
   const bounds = new THREE.Box3()
@@ -41,53 +40,46 @@ function frameDieModel(model, sides, targetSize) {
 
 function disposeDieMaterials(model) {
   model?.traverse((node) => {
-    if (!node.isMesh) return
+    if (!node.isMesh || !node.visible) return
     const materials = Array.isArray(node.material) ? node.material : [node.material]
     materials.forEach((material) => material.dispose())
   })
 }
 
-function launchDie(body) {
-  body.position.set(0, 2.2, 0)
-  body.velocity.set((Math.random() - 0.5) * 0.8, 2.6, (Math.random() - 0.5) * 0.8)
-  body.angularVelocity.set((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12)
-  body.quaternion.setFromEuler(Math.random() * 2, Math.random() * 2, Math.random() * 2)
-  body.wakeUp()
+function createTargetRotation() {
+  return new THREE.Euler(Math.random() * Math.PI * 2, Math.random() * Math.PI * 2, Math.random() * Math.PI * 2)
 }
 
-export default function DiceViewport({ rolling, selectedDie }) {
+export default function DiceViewport({ rolling, quantities, poolLabel }) {
   const mountRef = useRef(null)
   const rollingRef = useRef(rolling)
-  const selectedDieRef = useRef(selectedDie)
-  const physicsRef = useRef(null)
+  const quantitiesRef = useRef(quantities)
   const startAnimationRef = useRef(null)
   const renderRef = useRef(null)
+  const syncPoolRef = useRef(null)
 
   useEffect(() => {
     rollingRef.current = rolling
-    if (rolling && physicsRef.current) {
-      launchDie(physicsRef.current.body)
-    }
     if (rolling) startAnimationRef.current?.()
     else renderRef.current?.()
   }, [rolling])
 
   useEffect(() => {
-    selectedDieRef.current = selectedDie
-    renderRef.current?.()
-  }, [selectedDie])
+    quantitiesRef.current = quantities
+    syncPoolRef.current?.()
+  }, [quantities])
 
   useEffect(() => {
     const mount = mountRef.current
     if (!mount) return undefined
 
     const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100)
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 1000)
+    camera.up.set(0, 0, -1)
     camera.position.set(0, 6.2, 0)
     camera.lookAt(0, 0, 0)
-
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.35
@@ -99,52 +91,105 @@ export default function DiceViewport({ rolling, selectedDie }) {
     const keyLight = new THREE.DirectionalLight(0xffc777, 4)
     keyLight.position.set(2, 4, 4)
     keyLight.intensity = 5
-    keyLight.castShadow = false
     scene.add(keyLight)
     const rimLight = new THREE.PointLight(0x63c2b9, 3, 8)
     rimLight.position.set(-3, 1, 2)
     scene.add(rimLight)
 
-    const plane = new THREE.Mesh(
-      new THREE.PlaneGeometry(10, 10),
-      new THREE.MeshStandardMaterial({ color: 0xe5e5ea, roughness: 0.82, metalness: 0.05 }),
-    )
-    plane.rotation.x = -Math.PI / 2
-    plane.position.y = -1.4
-    plane.receiveShadow = false
-    scene.add(plane)
-
     const modelGroup = new THREE.Group()
     scene.add(modelGroup)
-    const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0) })
-    world.defaultContactMaterial.restitution = 0.35
-    world.defaultContactMaterial.friction = 0.6
-    const floor = new CANNON.Body({ mass: 0, shape: new CANNON.Plane() })
-    floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0)
-    floor.position.set(0, -1.4, 0)
-    world.addBody(floor)
-    const body = new CANNON.Body({ mass: 1, shape: new CANNON.Box(new CANNON.Vec3(1.4, 1.4, 1.4)), position: new CANNON.Vec3(0, 0, 0) })
-    body.linearDamping = 0.45
-    body.angularDamping = 0.55
-    world.addBody(body)
-    physicsRef.current = { world, body }
+    let diceModels = []
     let sourceModel
-    let model
     let animationFrame = null
+    let animationStart = 0
     let disposed = false
-    let lastSelectedDie = selectedDieRef.current
 
-    const fitSelectedDie = () => {
+    const fitCamera = (total) => {
+      const entries = Object.entries(quantitiesRef.current).filter(([, count]) => count > 0)
+      const columns = Math.max(1, Math.ceil(Math.sqrt(total * camera.aspect)))
+      const rows = Math.max(1, Math.ceil(total / columns))
+      const spacing = total > 100 ? 0.9 : 1.2
+      const width = columns * spacing
+      const height = rows * spacing
+      const verticalFov = THREE.MathUtils.degToRad(camera.fov)
+      const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * camera.aspect)
+      const distance = Math.max(height / (2 * Math.tan(verticalFov / 2)), width / (2 * Math.tan(horizontalFov / 2))) * 1.2
+      camera.position.set(0, Math.max(6.2, distance), 0)
+      camera.lookAt(0, 0, 0)
+      return { entries, columns, rows, spacing, width, height }
+    }
+
+    const buildDicePool = () => {
       if (!sourceModel) return
-      const nextModel = sourceModel.clone(true)
-      frameDieModel(nextModel, selectedDieRef.current, 3.35)
-      if (model) {
-        modelGroup.remove(model)
-        disposeDieMaterials(model)
+      for (const item of diceModels) {
+        modelGroup.remove(item.group)
+        disposeDieMaterials(item.group)
       }
-      model = nextModel
-      modelGroup.add(model)
-      lastSelectedDie = selectedDieRef.current
+      diceModels = []
+      const total = Object.values(quantitiesRef.current).reduce((sum, count) => sum + count, 0)
+      if (!total) return
+      const layout = fitCamera(total)
+      let index = 0
+      for (const [sidesText, count] of layout.entries) {
+        const sides = Number(sidesText)
+        for (let dieIndex = 0; dieIndex < count; dieIndex += 1) {
+          const row = Math.floor(index / layout.columns)
+          const column = index % layout.columns
+          const rowCount = Math.min(layout.columns, total - row * layout.columns)
+          const model = sourceModel.clone(true)
+          frameDieModel(model, sides, layout.spacing * 0.7)
+          const group = new THREE.Group()
+          group.add(model)
+          group.position.set((column - (rowCount - 1) / 2) * layout.spacing, 0, (row - (layout.rows - 1) / 2) * layout.spacing)
+          const targetRotation = createTargetRotation()
+          group.rotation.copy(targetRotation)
+          modelGroup.add(group)
+          diceModels.push({ group, targetRotation, phase: Math.random() * Math.PI * 2, speed: 8 + Math.random() * 7 })
+          index += 1
+        }
+      }
+      renderer.render(scene, camera)
+    }
+
+    const renderFrame = () => {
+      const total = diceModels.length
+      if (total) fitCamera(total)
+      if (!rollingRef.current) {
+        for (const die of diceModels) {
+          die.group.position.y = 0
+          die.group.rotation.copy(die.targetRotation)
+        }
+      }
+      renderer.render(scene, camera)
+    }
+
+    const animate = (time) => {
+      animationFrame = null
+      const elapsed = Math.max(0, (time - animationStart) / 1000)
+      for (const die of diceModels) {
+        const decay = Math.max(0, 1 - elapsed / 4.5)
+        die.group.position.y = Math.abs(Math.sin(elapsed * die.speed + die.phase)) * 0.55 * decay
+        die.group.rotation.set(
+          die.targetRotation.x + Math.sin(elapsed * die.speed + die.phase) * 1.4 * decay,
+          die.targetRotation.y + Math.cos(elapsed * die.speed + die.phase) * 1.4 * decay,
+          die.targetRotation.z + Math.sin(elapsed * die.speed * 0.7 + die.phase) * 1.4 * decay,
+        )
+      }
+      renderer.render(scene, camera)
+      if (rollingRef.current) animationFrame = requestAnimationFrame(animate)
+    }
+
+    const startAnimation = () => {
+      animationStart = performance.now()
+      for (const die of diceModels) die.targetRotation = createTargetRotation()
+      if (animationFrame === null) animationFrame = requestAnimationFrame(animate)
+    }
+    renderRef.current = renderFrame
+    startAnimationRef.current = startAnimation
+    syncPoolRef.current = () => {
+      buildDicePool()
+      if (rollingRef.current) startAnimation()
+      else renderFrame()
     }
 
     const resize = () => {
@@ -159,57 +204,26 @@ export default function DiceViewport({ rolling, selectedDie }) {
     observer.observe(mount)
     resize()
 
-    const renderFrame = () => {
-      if (model && lastSelectedDie !== selectedDieRef.current) fitSelectedDie()
-      if (!rollingRef.current) modelGroup.position.set(0, 0, 0)
-      renderer.render(scene, camera)
-    }
-    const animate = () => {
-      animationFrame = null
-      if (model && lastSelectedDie !== selectedDieRef.current) fitSelectedDie()
-      if (rollingRef.current) {
-        world.step(1 / 60)
-        body.position.x = THREE.MathUtils.clamp(body.position.x, -0.65, 0.65)
-        body.position.y = THREE.MathUtils.clamp(body.position.y, -0.05, 2.8)
-        body.position.z = THREE.MathUtils.clamp(body.position.z, -0.65, 0.65)
-        modelGroup.position.set(body.position.x, body.position.y, body.position.z)
-        modelGroup.quaternion.set(body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w)
-      }
-      renderer.render(scene, camera)
-      if (rollingRef.current) animationFrame = requestAnimationFrame(animate)
-    }
-    const startAnimation = () => {
-      if (animationFrame === null) animationFrame = requestAnimationFrame(animate)
-    }
-    renderRef.current = renderFrame
-    startAnimationRef.current = startAnimation
-    renderFrame()
-    if (rollingRef.current) {
-      launchDie(body)
-      startAnimation()
-    }
-
     diceAssetPromise.then((gltf) => {
       if (disposed) return
       sourceModel = gltf.scene
-      fitSelectedDie()
-      renderFrame()
+      buildDicePool()
+      if (rollingRef.current) startAnimation()
+      else renderFrame()
     })
 
     return () => {
       disposed = true
-      cancelAnimationFrame(animationFrame)
+      if (animationFrame !== null) cancelAnimationFrame(animationFrame)
       observer.disconnect()
-      disposeDieMaterials(model)
-      plane.geometry.dispose()
-      plane.material.dispose()
-      physicsRef.current = null
+      for (const item of diceModels) disposeDieMaterials(item.group)
       renderRef.current = null
       startAnimationRef.current = null
+      syncPoolRef.current = null
       renderer.dispose()
       mount.removeChild(renderer.domElement)
     }
   }, [])
 
-  return <div className={`dice-viewport ${rolling ? 'rolling' : ''}`}><span className="viewport-label">WIZARD CLANK / TOP FACE = RESULT / D{selectedDie}</span><div className="dice-canvas" ref={mountRef} aria-label={`Top view of 3D d${selectedDie} die`} role="img" /></div>
+  return <div className={`dice-viewport ${rolling ? 'rolling' : ''}`}><span className="viewport-label">DICE ROLLER / {poolLabel}</span><div className="dice-canvas" ref={mountRef} aria-label={`Dice in roll pool: ${poolLabel}`} role="img" /></div>
 }
